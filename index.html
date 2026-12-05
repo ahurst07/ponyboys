@@ -127,17 +127,6 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}
 .empty{padding:32px;border:2px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut)}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut);font-size:13px;font-weight:400;font-family:Barlow,sans-serif}.stack td:empty{display:none}}
 </style>
-<section class="band how">
-  <h2>How the picks are made</h2>
-  <ul>
-    <li><b>Apples to apples:</b> every past Brisnet speed figure is shifted toward today's distance using that race's early and late pace figures. A horse that closes strongly gains when stretching out; a front-runner that fades loses. Off-surface races and races far from today's distance count less.</li>
-    <li><b>Rating:</b> weighted recent figures (most recent counts most) blended with the best of the last three, plus trend, bounce risk, layoff, best figure at today's trip, and the race's pace setup (lone speed, hot pace, no speed).</li>
-    <li><b>Win %:</b> the rating gap converted to probabilities, blended 65/35 with the morning line so the model doesn't drift far from the market. Place and show % and every exotic combination use the Harville method.</li>
-    <li><b>Tickets:</b> for each bet type the engine tries every part-wheel within your budget and keeps the one with the best estimated profit. Payouts are estimated from morning-line odds minus track takeout; a ticket under a 10% estimated edge is marked Pass. Check the live will-pays: the "needs" figure is the average payout required to break even.</li>
-    <li><b>Boxes:</b> each exotic also gets a box (any order) built around your top pick, trying every group of 2–4 extra horses from the top 6, so a box can pick up an overlay further down. Whichever of the box or the key/wheel has the better estimated profit is marked Best and used on the card.</li>
-    <li><b>Still to tune:</b> these weights are starting values. The backtest on past results will set them.</li>
-  </ul>
-</section>
 
 <script src="engine.js"></script>
 <script>
@@ -208,7 +197,7 @@ function raceView(race){
    <div class="grid"><div>${rows}${scrRows}</div>
    <aside><div class="slip ${win.length?'on':''}"><h3>Win<span class="bd ${win.length?'play':''}">${win.length?'Play':'Pass'}</span></h3><p class="sl">${win.length?win.map(x=>chip(x.h.program)+' '+esc(x.h.name)+' — '+pct(x.p)+' vs ML '+esc(x.h.mlText)).join('<br>'):'No horse is 25%+ better than its morning line.'}</p></div>
    ${slip('Exacta',r.t.exacta,r.t.exactaBox)}${slip('Trifecta',r.t.trifecta,r.t.trifectaBox)}${slip('Superfecta',r.t.superfecta,r.t.superfectaBox)}
-   <p class="fine">Payouts estimated from morning-line odds. Re-check against the tote and will-pays near post time; scratch horses here as they come off.</p></aside></div>`;
+   <p class="fine">Estimated payouts. Re-check against the tote and will-pays near post time.</p></aside></div>`;
 }
 
 function cardView(){

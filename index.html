@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ponyboys · Hurst Picks Racing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a handicapper's working sheet — fast, plain, numbers first.
+   IDEA: the race program and the tote board: saddlecloth numbers, ranked fields, ticket slips.
+   PICTURE: the ranked board for the race in view, with its ticket slips beside it.
+   COLOUR and TYPE: white program paper, black ink, track red accent, saddlecloth colours; Barlow Condensed figures, Barlow text.
+   LAYOUT: title + file load, race tabs, board then tickets; card summary as its own tab. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eceff2);--mut:light-dark(#5b6168,#9aa1a9);--line:light-dark(#dfe2e6,#2b3036);--card:light-dark(#f4f5f6,#1b1f24);--red:light-dark(#c8102e,#ff4d63);--good:light-dark(#0b7a43,#3fd08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+button,input,select,label.btn{font:inherit;font-size:16px;color:inherit}
+button,label.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.pri{background:var(--red)!important;border-color:var(--red)!important;color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sc{width:44px;height:52px;border-radius:6px;display:grid;place-items:center;font:700 28px/1 "Barlow Condensed",sans-serif;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18);flex:none}
+.bd{font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;color:var(--mut)}
+.bd.val,.bd.play{background:var(--good);border-color:var(--good);color:#fff;font-weight:600}
+.bd.warn{color:var(--red);border-color:currentColor}
+.bd.style{color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between;border-bottom:3px solid var(--ink);padding-bottom:14px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}
+.sub{margin:2px 0 0;color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+.tag{font-size:13px;color:var(--mut);margin:10px 0 0}
+.err{color:var(--red);font-weight:600}
+</style>
+<div style="background:var(--ink);color:var(--bg);text-align:center;font-size:14px;padding:8px 16px;font-weight:600">In development: this preview runs on a made-up sample card. Live race cards and tested picks are coming.</div>
+<header class="band">
+  <div class="top">
+    <div>
+      <h1 id="title">Hurst Picks Racing</h1>
+      <p class="sub" id="subtitle">Load a Brisnet PP data file (single format) to rate the full card.</p>
+    </div>
+    <div class="acts">
+      <input type="file" id="file" accept=".csv,.drf,.txt,.CSV,.DRF,.TXT">
+      <label class="btn pri" for="file">Load Brisnet file</label>
+      <button id="sampleBtn">Sample card</button>
+      <button id="settingsBtn" aria-expanded="false">Bet settings</button>
+    </div>
+  </div>
+  <p class="tag" id="tag"></p>
+</header>
+
+<style>
+#settings{background:var(--card);border-radius:12px;padding:16px;margin:0 max(5vw,16px) 8px;max-width:1240px}
+@media(min-width:1340px){#settings{margin-inline:auto}}
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.sg fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.sg legend{font-weight:600;padding:0 4px}
+.sg label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;margin:4px 0}
+.sg input{width:90px;min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-align:right}
+</style>
+<section id="settings" hidden>
+  <div class="sg">
+    <fieldset><legend>Exacta</legend><label>Base $<input type="number" step="0.5" min="0.1" data-b="exacta" data-k="base"></label><label>Max per race $<input type="number" step="1" min="1" data-b="exacta" data-k="budget"></label></fieldset>
+    <fieldset><legend>Trifecta</legend><label>Base $<input type="number" step="0.1" min="0.1" data-b="trifecta" data-k="base"></label><label>Max per race $<input type="number" step="1" min="1" data-b="trifecta" data-k="budget"></label></fieldset>
+    <fieldset><legend>Superfecta</legend><label>Base $<input type="number" step="0.1" min="0.1" data-b="superfecta" data-k="base"></label><label>Max per race $<input type="number" step="1" min="1" data-b="superfecta" data-k="budget"></label></fieldset>
+  </div>
+</section>
+
+<style>
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:thin}
+.tabs button{flex:none;min-width:56px;justify-content:center}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<nav class="band" style="padding-block:0" aria-label="Races"><div class="tabs" id="tabs" role="tablist"></div></nav>
+
+<style>
+.rh{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-bottom:6px}
+.rh h2{font-size:clamp(28px,4vw,40px);margin:0;line-height:1.05}
+.rh .meta{color:var(--mut)}
+.pace{margin:0 0 10px;font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) 78px 130px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row.scr{opacity:.45}
+.nm{font-weight:600;font-size:18px;overflow-wrap:anywhere}
+.badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+.rt{text-align:right}.rt .num{font-size:30px;line-height:1;font-weight:700}
+.rt small{display:block;font-size:13px;color:var(--mut);white-space:nowrap}
+.wps{font-size:14px;text-align:right;white-space:nowrap}
+.wps b{font-size:16px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+.ex{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
+.ex details{flex:1 1 220px}.ex summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.ex button{min-height:36px;font-size:14px;padding:0 10px}
+@media(max-width:600px){.row{grid-template-columns:40px minmax(0,1fr) 70px}.sc{width:38px;height:46px;font-size:24px}.wps{grid-column:2/-1;text-align:left}}
+.slip{background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:12px;border-left:6px solid var(--line)}
+.slip.on{border-left-color:var(--good)}
+.slip h3{margin:0;font-size:24px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.legs{margin:8px 0;display:grid;gap:4px}
+.leg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.leg span:first-child{width:34px;color:var(--mut);font-size:13px;font-weight:600}
+.chip{font:700 16px/1 "Barlow Condensed",sans-serif;padding:5px 7px;border-radius:4px;min-width:26px;text-align:center}
+.sl{font-size:14px;color:var(--mut);margin:0}
+.sl b{color:var(--ink)}
+.fine{font-size:13px;color:var(--mut)}
+.opt{padding:8px 0;border-top:1px solid var(--line)}.opt:first-of-type{border-top:0}
+.opt.alt{opacity:.72}.ot{font-weight:600;font-size:15px;display:flex;gap:8px;align-items:center}
+</style>
+<main class="band" id="view" aria-live="polite"></main>
+
+<style>
+.sum{width:100%;border-collapse:collapse}
+.sum th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:6px 8px;border-bottom:2px solid var(--ink)}
+.sum td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.sum td.r{font:700 24px/1 "Barlow Condensed",sans-serif}
+.sum button{min-height:36px;font-size:14px}
+.how{border-top:1px solid var(--line)}
+.how h2{font-size:24px;margin:0 0 6px}.how ul{margin:0;padding-left:20px;max-width:78ch;color:var(--mut)}.how li{margin-bottom:6px}
+.empty{padding:32px;border:2px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut);font-size:13px;font-weight:400;font-family:Barlow,sans-serif}.stack td:empty{display:none}}
+</style>
+<section class="band how">
+  <h2>How the picks are made</h2>
+  <ul>
+    <li><b>Apples to apples:</b> every past Brisnet speed figure is shifted toward today's distance using that race's early and late pace figures. A horse that closes strongly gains when stretching out; a front-runner that fades loses. Off-surface races and races far from today's distance count less.</li>
+    <li><b>Rating:</b> weighted recent figures (most recent counts most) blended with the best of the last three, plus trend, bounce risk, layoff, best figure at today's trip, and the race's pace setup (lone speed, hot pace, no speed).</li>
+    <li><b>Win %:</b> the rating gap converted to probabilities, blended 65/35 with the morning line so the model doesn't drift far from the market. Place and show % and every exotic combination use the Harville method.</li>
+    <li><b>Tickets:</b> for each bet type the engine tries every part-wheel within your budget and keeps the one with the best estimated profit. Payouts are estimated from morning-line odds minus track takeout; a ticket under a 10% estimated edge is marked Pass. Check the live will-pays: the "needs" figure is the average payout required to break even.</li>
+    <li><b>Boxes:</b> each exotic also gets a box (any order) built around your top pick, trying every group of 2–4 extra horses from the top 6, so a box can pick up an overlay further down. Whichever of the box or the key/wheel has the better estimated profit is marked Best and used on the card.</li>
+    <li><b>Still to tune:</b> these weights are starting values. The backtest on past results will set them.</li>
+  </ul>
+</section>
+
+<script src="engine.js"></script>
+<script>
+{
+const E=window.HPEngine,$=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SC=[['#d6202e','#fff'],['#ffffff','#111'],['#1b4fc4','#fff'],['#f5d10f','#111'],['#138a3f','#fff'],['#111111','#f5d10f'],['#f07c18','#111'],['#f59cc0','#111'],['#2cc3c3','#111'],['#6b2d91','#fff'],['#8a8f96','#d6202e'],['#b5d334','#1b4fc4'],['#a7d3f2','#d6202e'],['#7a4a2b','#fff']];
+const col=p=>SC[((parseInt(p,10)||1)-1)%SC.length];
+const tile=p=>{const [b,f]=col(p);return `<span class="sc" style="background:${b};color:${f}" aria-label="Program number ${esc(p)}">${esc(p)}</span>`};
+const chip=p=>{const [b,f]=col(p);return `<span class="chip" style="background:${b};color:${f};box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)">${esc(p)}</span>`};
+const pct=x=>Math.round(x*100)+'%';
+const money=x=>'$'+(x>=100?Math.round(x):x.toFixed(2));
+const fmtOdds=o=>o>=1?(o<10?(Math.round(o*2)/2):Math.round(o))+'-1':(o>=.75?'4-5':o>=.55?'3-5':o>=.45?'1-2':'1-5');
+const SURF={D:'Dirt',T:'Turf',A:'Synthetic'};
+const distTxt=f=>{if(!f)return'';const m=Math.floor(f/8),r=Math.round((f-m*8)*100)/100;if(f<8)return (f%1?Math.floor(f)+'½':f)+'f';if(Math.abs(f-8.32)<.05)return'1m 70y';const fr={0:'',0.5:' 1/16',1:' 1/8',1.5:' 3/16',2:' 1/4',3:' 3/8',4:' 1/2'}[r];return m+(fr??(' +'+r+'f'))+'m'};
+const KEY='hp-racing-v1';
+let st={bets:JSON.parse(JSON.stringify(E.BET)),scr:{},tab:'card'};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.bets)st.bets=Object.assign(st.bets,s.bets)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({bets:st.bets}))}catch(e){}};
+let card=null,sample=false;
+
+document.querySelectorAll('[data-b]').forEach(i=>{i.value=st.bets[i.dataset.b][i.dataset.k];i.addEventListener('change',()=>{const v=parseFloat(i.value);if(v>0){st.bets[i.dataset.b][i.dataset.k]=v;save();render()}})});
+$('settingsBtn').addEventListener('click',e=>{const s=$('settings');s.hidden=!s.hidden;e.currentTarget.setAttribute('aria-expanded',String(!s.hidden))});
+
+function load(text,isSample,name){
+  try{card=E.parseBrisnet(text);sample=isSample;st.scr={};st.tab='card';
+    const d=card.date.match(/^(\d{4})(\d{2})(\d{2})$/);
+    $('title').textContent=card.track+(d?' · '+(+d[2])+'/'+(+d[3])+'/'+d[1]:'');
+    $('subtitle').textContent=card.races.length+' races · '+card.races.reduce((a,r)=>a+r.horses.length,0)+' horses'+(name?' · '+name:'');
+    $('tag').innerHTML=isSample?'Sample card: made-up horses, figures and odds in Brisnet\'s file layout, so you can see how it works.':'';
+    render();
+  }catch(err){$('tag').innerHTML='<span class="err">'+esc(err.message)+'</span>'}
+}
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>load(String(rd.result),false,f.name);rd.readAsText(f);e.target.value=''});
+$('sampleBtn').addEventListener('click',async()=>{try{const r=await fetch('sample-card.csv');load(await r.text(),true)}catch(e){$('tag').innerHTML='<span class="err">Could not load the sample card.</span>'}});
+
+function rated(race){const r=E.rateRace(race,new Set(st.scr[race.num]||[]));r.t=E.tickets(r,st.bets);return r}
+
+function tabs(){
+  if(!card){$('tabs').innerHTML='';return}
+  $('tabs').innerHTML=`<button role="tab" data-tab="card" aria-selected="${st.tab==='card'}">Card</button>`+card.races.map(r=>`<button role="tab" data-tab="${r.num}" aria-selected="${String(st.tab)===String(r.num)}">R${r.num}</button>`).join('');
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;st.tab=b.dataset.tab;render();b.scrollIntoView({block:'nearest',inline:'center'})});
+
+const stats=t=>`<b>${money(t.cost)}</b> (${t.combos} × ${money(t.cost/t.combos)}) · hits ${pct(t.prob)} · needs ${money(t.breakEven)} avg payout · est. edge ${t.roi>=0?'+':''}${Math.round(t.roi*100)}%`;
+function slip(name,t,bx){
+  if(!t&&!bx)return `<div class="slip"><h3>${name}</h3><p class="sl">Not enough runners.</p></div>`;
+  const labels=['1st','2nd','3rd','4th'],use=bx&&bx.better?bx:t,play=!!(use&&use.play);
+  const wheel=t?`<div class="opt ${bx&&bx.better?'alt':''}"><div class="ot">Key / wheel${bx&&bx.better?'':' <span class="bd style">Best</span>'}</div>
+   <div class="legs">${t.legs.map((l,i)=>`<div class="leg"><span>${labels[i]}</span>${l.map(chip).join('')}</div>`).join('')}</div><p class="sl">${stats(t)}</p></div>`:'';
+  const box=bx?`<div class="opt ${bx.better?'':'alt'}"><div class="ot">Box${bx.better?' <span class="bd style">Best</span>':''}</div>
+   <div class="legs"><div class="leg"><span>Any</span>${bx.box.map(chip).join('')}</div></div><p class="sl">${stats(bx)}</p></div>`:'';
+  return `<div class="slip ${play?'on':''}"><h3>${name}<span class="bd ${play?'play':''}">${play?'Play':'Pass'}</span></h3>${bx&&bx.better?box+wheel:wheel+box}</div>`;
+}
+
+function raceView(race){
+  const r=rated(race),scr=new Set(st.scr[race.num]||[]);
+  const top=r.runners[0]?.rating??0;
+  const rows=r.runners.map((x,j)=>{const h=x.h;return `<div class="row">${tile(h.program)}
+    <div><div class="nm">${esc(h.name)}</div><div class="badges"><span class="bd style">${esc(x.style)}</span>${x.trend>1?'<span class="bd">Improving ▲</span>':x.trend<-1?'<span class="bd">Declining ▼</span>':''}${x.flags.map(([f,c])=>`<span class="bd ${c}">${esc(f)}</span>`).join('')}</div></div>
+    <div class="rt"><span class="num">${x.rating.toFixed(1)}</span><small>${j?'−'+(top-x.rating).toFixed(1):'rating'}</small></div>
+    <div class="wps">Win <b>${pct(x.p)}</b> · Pl ${pct(x.pPlace)} · Sh ${pct(x.pShow)}<br><span style="color:var(--mut)">fair ${fmtOdds(x.fair)} · ML ${esc(h.mlText||'—')}</span><div class="bar"><i style="width:${pct(x.p)}"></i></div></div>
+    <div class="ex"><details><summary>Why this rating</summary>${x.parts.map(([n,v],k)=>esc(n)+': '+(k?(v>=0?'+':'')+v.toFixed(1):v.toFixed(1))).join('<br>')}<br>Model ${pct(x.pModel)} · morning line ${pct(x.pMkt)}${h.prime?' · Brisnet Prime Power '+h.prime:''}<br>${esc(h.trainer)}${h.jockey?' / '+esc(h.jockey):''}</details><button data-scr="${esc(h.program)}">Scratch</button></div></div>`}).join('');
+  const scrRows=race.horses.filter(h=>scr.has(h.program)).map(h=>`<div class="row scr">${tile(h.program)}<div class="nm">${esc(h.name)} <span class="bd">Scratched</span></div><div></div><div class="ex" style="grid-column:auto"><button data-unscr="${esc(h.program)}">Restore</button></div></div>`).join('');
+  const win=r.runners.filter(x=>x.value);
+  return `<div class="rh"><h2>Race ${race.num}</h2><span class="meta">${distTxt(race.dist)}${race.about?' (about)':''} ${SURF[race.surf]||race.surf} · ${esc(race.type)}${race.purse?' · $'+race.purse.toLocaleString():''} · ${r.runners.length} runners</span><span class="bd ${r.shape.startsWith('Strong')?'style':r.shape.startsWith('Wide')?'warn':''}">${r.shape}</span></div>
+   <p class="pace">${esc(r.pace)}</p>
+   <div class="grid"><div>${rows}${scrRows}</div>
+   <aside><div class="slip ${win.length?'on':''}"><h3>Win<span class="bd ${win.length?'play':''}">${win.length?'Play':'Pass'}</span></h3><p class="sl">${win.length?win.map(x=>chip(x.h.program)+' '+esc(x.h.name)+' — '+pct(x.p)+' vs ML '+esc(x.h.mlText)).join('<br>'):'No horse is 25%+ better than its morning line.'}</p></div>
+   ${slip('Exacta',r.t.exacta,r.t.exactaBox)}${slip('Trifecta',r.t.trifecta,r.t.trifectaBox)}${slip('Superfecta',r.t.superfecta,r.t.superfectaBox)}
+   <p class="fine">Payouts estimated from morning-line odds. Re-check against the tote and will-pays near post time; scratch horses here as they come off.</p></aside></div>`;
+}
+
+function cardView(){
+  const rs=card.races.map(rated);
+  const tix=(t,b)=>b&&b.better?(b.play?'Box '+b.box.join(',')+' · '+money(b.cost):'Pass'):(t&&t.play?t.legs.map(l=>l.join(',')).join(' / ')+' · '+money(t.cost):'Pass');
+  return `<div class="rh"><h2>Card picks</h2><span class="meta">Top pick, value win bets and exotic tickets for every race</span><button id="copy" style="margin-left:auto">Copy card</button></div>
+  <div class="scroll"><table class="sum stack"><thead><tr><th>Race</th><th>Top pick</th><th>Win bets</th><th>Exacta</th><th>Trifecta</th><th>Superfecta</th><th></th></tr></thead><tbody>
+  ${rs.map(r=>{const a=r.runners[0],race=r.race;return `<tr><td class="r">R${race.num}<div class="fine" style="font:400 13px/1.3 Barlow,sans-serif">${distTxt(race.dist)} ${SURF[race.surf]||''}</div></td>
+   <td>${a?chip(a.h.program)+' '+esc(a.h.name)+'<div class="fine">'+pct(a.p)+' · '+r.shape+'</div>':''}</td>
+   <td>${r.runners.filter(x=>x.value).map(x=>chip(x.h.program)).join(' ')||'<span class="fine">Pass</span>'}</td>
+   <td>${esc(tix(r.t.exacta,r.t.exactaBox))}</td><td>${esc(tix(r.t.trifecta,r.t.trifectaBox))}</td><td>${esc(tix(r.t.superfecta,r.t.superfectaBox))}</td>
+   <td><button data-tab="${race.num}">Open</button></td></tr>`}).join('')}
+  </tbody></table></div>`;
+}
+
+function copyText(){
+  const rs=card.races.map(rated),tx=(t,b)=>b&&b.better?(b.play?'box '+b.box.join(',')+' ('+money(b.cost)+')':'pass'):(t&&t.play?t.legs.map(l=>l.join(',')).join('/')+' ('+money(t.cost)+')':'pass');
+  return `Hurst Picks Racing · ${card.track} ${card.date}\n`+rs.map(r=>{const a=r.runners[0];return `R${r.race.num}: #${a.h.program} ${a.h.name} (${pct(a.p)}) | Win: ${r.runners.filter(x=>x.value).map(x=>'#'+x.h.program).join(',')||'pass'} | Ex ${tx(r.t.exacta,r.t.exactaBox)} | Tri ${tx(r.t.trifecta,r.t.trifectaBox)} | Super ${tx(r.t.superfecta,r.t.superfectaBox)}`}).join('\n');
+}
+
+function render(){
+  tabs();
+  if(!card){$('view').innerHTML='<div class="empty">Load a Brisnet single-format PP data file, or tap <b>Sample card</b> to see how it works.</div>';return}
+  const race=card.races.find(r=>String(r.num)===String(st.tab));
+  $('view').innerHTML=race?raceView(race):cardView();
+}
+$('view').addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.tab){st.tab=t.dataset.tab;render();window.scrollTo({top:$('tabs').offsetTop-8});return}
+  const rn=st.tab;
+  if(t.dataset.scr!=null){(st.scr[rn]=st.scr[rn]||[]).push(t.dataset.scr);render();return}
+  if(t.dataset.unscr!=null){st.scr[rn]=(st.scr[rn]||[]).filter(p=>p!==t.dataset.unscr);render();return}
+  if(t.id==='copy'){try{await navigator.clipboard.writeText(copyText());t.textContent='Copied'}catch(err){t.textContent='Copy blocked'}setTimeout(()=>t.textContent='Copy card',1800)}
+});
+render();
+$('sampleBtn').click();
+}
+</script>
+</body>
+</html>

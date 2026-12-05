@@ -374,6 +374,35 @@
   }
   function ord(k) { return k + (k % 10 === 1 && k !== 11 ? 'st' : k % 10 === 2 && k !== 12 ? 'nd' : k % 10 === 3 && k !== 13 ? 'rd' : 'th'); }
 
-  const api = { F, W, BET, TAKEOUT, projectRace, parseCSV, parseBrisnet, rateRace, tickets, harvilleTopK, orderProb, parseOdds };
+  // ---------- Best bets of the day ----------
+  // Every playable bet on the card, scored by edge (capped so paper longshot edges don't dominate)
+  // times the square root of its hit rate, so strong, likely bets rise to the top.
+  function bestBets(ratedRaces, limit) {
+    const out = [];
+    for (const r of ratedRaces) {
+      const t = r.t || {};
+      for (const x of r.runners.filter(x => x.value)) {
+        const roi = x.p * (x.h.ml + 1) - 1;
+        out.push({ race: r.race.num, kind: 'Win', horses: [x.h.program], name: x.h.name, prob: x.p, roi, cost: null,
+          note: Math.round(x.p * 100) + '% to win vs ' + x.h.mlText + ' morning line' });
+      }
+      for (const k of ['exacta', 'trifecta', 'superfecta']) {
+        const w = t[k], b = t[k + 'Box'], use = b && b.better ? b : w;
+        if (!use || !use.play) continue;
+        const isBox = use === b;
+        out.push({ race: r.race.num, kind: k[0].toUpperCase() + k.slice(1) + (isBox ? ' box' : ''), legs: isBox ? null : use.legs,
+          horses: isBox ? use.box : null, prob: use.prob, roi: use.roi, cost: use.cost,
+          note: 'hits ' + Math.round(use.prob * 100) + '% · ' + use.combos + ' combos' });
+      }
+    }
+    out.forEach(o => { o.score = Math.min(o.roi, 1.5) * Math.sqrt(o.prob); });
+    out.sort((a, b) => b.score - a.score);
+    // at most one bet per race in the headline list, so the picks spread across the card
+    const seen = new Set(), top = [];
+    for (const o of out) { if (seen.has(o.race)) continue; seen.add(o.race); top.push(o); if (top.length >= (limit || 3)) break; }
+    return top;
+  }
+
+  const api = { F, W, BET, TAKEOUT, projectRace, bestBets, parseCSV, parseBrisnet, rateRace, tickets, harvilleTopK, orderProb, parseOdds };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HPEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

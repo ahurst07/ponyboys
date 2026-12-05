@@ -107,6 +107,16 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}
 @media(max-width:760px){.pgrid{grid-template-columns:minmax(0,1fr)}}
 .pfig{position:relative;width:100%}.pfig svg{display:block;width:100%;height:100%}
 .story{margin:0;padding-left:18px}.story li{margin-bottom:6px}
+.best{border:2px solid var(--ink);border-radius:14px;padding:16px;margin:0 0 22px}
+.best h2{margin:0;font-size:clamp(26px,3.5vw,34px)}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:10px}
+.bb{background:var(--card);border-radius:10px;padding:12px 14px;display:grid;gap:6px;align-content:start}
+.bb .tier{font-size:13px;font-weight:700;color:var(--good)}
+.bb .tier.one{color:var(--red)}
+.bb .what{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.bb .tk{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.bb .tk span.sep{color:var(--mut);padding:0 2px}
+.bb button{justify-self:start;min-height:36px;font-size:14px}
 .slip{background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:12px;border-left:6px solid var(--line)}
 .slip.on{border-left-color:var(--good)}
 .slip h3{margin:0;font-size:24px;display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -173,7 +183,8 @@ function rated(race){const r=E.rateRace(race,new Set(st.scr[race.num]||[]));r.t=
 
 function tabs(){
   if(!card){$('tabs').innerHTML='';return}
-  $('tabs').innerHTML=`<button role="tab" data-tab="card" aria-selected="${st.tab==='card'}">Card</button>`+card.races.map(r=>`<button role="tab" data-tab="${r.num}" aria-selected="${String(st.tab)===String(r.num)}">R${r.num}</button>`).join('');
+  const star=new Set(E.bestBets(card.races.map(rated),3).map(b=>b.race));
+  $('tabs').innerHTML=`<button role="tab" data-tab="card" aria-selected="${st.tab==='card'}">Card</button>`+card.races.map(r=>`<button role="tab" data-tab="${r.num}" aria-selected="${String(st.tab)===String(r.num)}">R${r.num}${star.has(r.num)?' ★':''}</button>`).join('');
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;st.tab=b.dataset.tab;render();b.scrollIntoView({block:'nearest',inline:'center'})});
 
@@ -199,6 +210,7 @@ function raceView(race){
   const scrRows=race.horses.filter(h=>scr.has(h.program)).map(h=>`<div class="row scr">${tile(h.program)}<div class="nm">${esc(h.name)} <span class="bd">Scratched</span></div><div></div><div class="ex" style="grid-column:auto"><button data-unscr="${esc(h.program)}">Restore</button></div></div>`).join('');
   const win=r.runners.filter(x=>x.value);
   return `<div class="rh"><h2>Race ${race.num}</h2><span class="meta">${distTxt(race.dist)}${race.about?' (about)':''} ${SURF[race.surf]||race.surf} · ${esc(race.type)}${race.purse?' · $'+race.purse.toLocaleString():''} · ${r.runners.length} runners</span><span class="bd ${r.shape.startsWith('Strong')?'style':r.shape.startsWith('Wide')?'warn':''}">${r.shape}</span></div>
+   ${(()=>{const bb=E.bestBets(card.races.map(rated),3),k=bb.findIndex(b=>b.race===race.num);return k<0?'':`<p class="pace" style="font-weight:600;color:var(--red)">★ ${k?'Strong play':'Best bet of the day'}: ${esc(bb[k].kind)} in this race</p>`})()}
    <p class="pace">${esc(r.pace)}</p>
    ${projBlock(r)}
    <div class="grid"><div>${rows}${scrRows}</div>
@@ -207,10 +219,22 @@ function raceView(race){
    <p class="fine">Estimated payouts. Re-check against the tote and will-pays near post time.</p></aside></div>`;
 }
 
+
+function bestBlock(rs){
+  const bb=E.bestBets(rs,3);
+  if(!bb.length)return `<section class="best"><h2>Best bets of the day</h2><p class="fine">No bet on this card clears the model's edge threshold. Sometimes the best bet is no bet.</p></section>`;
+  const tiers=['★ Best bet of the day','Strong play','Strong play'];
+  return `<section class="best" aria-label="Best bets of the day"><h2>Best bets of the day</h2><p class="fine">The model's strongest plays on the card, ranked by edge and how often they should hit.</p><div class="bgrid">${bb.map((b,i)=>{
+    const lb=['1st','2nd','3rd','4th'];
+    const tk=b.legs?'<div class="legs" style="margin:0">'+b.legs.map((l,j)=>`<div class="leg"><span>${lb[j]}</span>${l.map(chip).join('')}</div>`).join('')+'</div>':`<div class="leg"><span>${b.kind.endsWith('box')?'Any':'Win'}</span>${b.horses.map(chip).join('')}</div>`;
+    return `<div class="bb"><div class="tier ${i?'':'one'}">${tiers[i]}</div><div class="what">Race ${b.race} · ${esc(b.kind)}</div>${tk}
+     <p class="sl">${b.cost!=null?'<b>'+money(b.cost)+'</b> · ':''}${esc(b.note)} · est. edge +${Math.round(b.roi*100)}%</p><button data-tab="${b.race}">Open race ${b.race}</button></div>`}).join('')}</div></section>`;
+}
+
 function cardView(){
   const rs=card.races.map(rated);
   const tix=(t,b)=>b&&b.better?(b.play?'Box '+b.box.join(',')+' · '+money(b.cost):'Pass'):(t&&t.play?t.legs.map(l=>l.join(',')).join(' / ')+' · '+money(t.cost):'Pass');
-  return `<div class="rh"><h2>Card picks</h2><span class="meta">Top pick, value win bets and exotic tickets for every race</span><button id="copy" style="margin-left:auto">Copy card</button></div>
+  return bestBlock(rs)+`<div class="rh"><h2>Card picks</h2><span class="meta">Top pick, value win bets and exotic tickets for every race</span><button id="copy" style="margin-left:auto">Copy card</button></div>
   <div class="scroll"><table class="sum stack"><thead><tr><th>Race</th><th>Top pick</th><th>Win bets</th><th>Exacta</th><th>Trifecta</th><th>Superfecta</th><th></th></tr></thead><tbody>
   ${rs.map(r=>{const a=r.runners[0],race=r.race;return `<tr><td class="r">R${race.num}<div class="fine" style="font:400 13px/1.3 Barlow,sans-serif">${distTxt(race.dist)} ${SURF[race.surf]||''}</div></td>
    <td>${a?chip(a.h.program)+' '+esc(a.h.name)+'<div class="fine">'+pct(a.p)+' · '+r.shape+'</div>':''}</td>

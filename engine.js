@@ -326,6 +326,54 @@
     return out;
   }
 
-  const api = { F, W, BET, TAKEOUT, parseCSV, parseBrisnet, rateRace, tickets, harvilleTopK, orderProb, parseOdds };
+  // ---------- Race projection: running order at each quarter mile ----------
+  // Early position comes from each horse's early pace figures and running style;
+  // the finish comes from the overall rating; calls in between blend the two.
+  function projectRace(rated) {
+    const rs = rated.runners, n = rs.length, D = rated.race.dist || 6;
+    if (n < 2) return null;
+    const z = vals => {
+      const ok = vals.filter(v => v != null), m = ok.length ? mean(ok) : 0;
+      const sd = ok.length > 1 ? Math.sqrt(mean(ok.map(v => (v - m) ** 2))) || 1 : 1;
+      return vals.map(v => v == null ? -0.5 : (v - m) / sd);
+    };
+    const styleB = { 'E': 0.7, 'E/P': 0.3, 'P': -0.25, 'S': -0.75 };
+    const ze = z(rs.map(r => r.early)), zf = z(rs.map(r => Math.log(r.p) * W.temp));
+    const isE = r => r.style === 'E' || (r.h.quirin != null && r.h.quirin >= 7);
+    const loneE = rs.filter(r => !r.debut && isE(r)).length === 1;
+    const early = rs.map((r, i) => ze[i] + (styleB[r.style] ?? -0.2) + (r.h.quirin != null ? (r.h.quirin - 4) * 0.08 : 0) + (loneE && !r.debut && isE(r) ? 1.5 : 0));
+    const points = [];
+    for (let f = 2; f < D - 0.25; f += 2) points.push(f);
+    points.push(D);
+    const label = f => f === D ? 'Finish' : ({ 2: '¼', 4: '½', 6: '¾', 8: '1 mile', 10: '1¼', 12: '1½' }[f] || f + 'f');
+    const calls = points.map(f => {
+      const g = Math.pow(f / D, 1.4);
+      const sc = rs.map((r, i) => (1 - g) * early[i] + g * zf[i]);
+      const order = sc.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+      const pos = new Array(n); order.forEach((i, k) => { pos[i] = k + 1; });
+      return { f, label: label(f), pos };
+    });
+    // narrative
+    const lines = [], prog = i => '#' + rs[i].h.program + ' ' + rs[i].h.name;
+    const first = calls[0].pos, fin = calls[calls.length - 1].pos;
+    const leader = first.indexOf(1), second = first.indexOf(2);
+    const leadGap = early[leader] - early[second];
+    lines.push(prog(leader) + (leadGap > 0.6 ? ' projects to clear the field early and control the pace' : ' should break sharply and show the way, with ' + prog(second) + ' right alongside') + '.');
+    if (fin[leader] >= 4) lines.push('That pace looks hard to hold: ' + prog(leader).split(' ')[0] + ' projects to fade to ' + ord(fin[leader]) + ' by the wire.');
+    else if (fin[leader] === 1) lines.push(prog(leader).split(' ')[0] + ' projects to wire the field if left alone up front.');
+    else lines.push(prog(leader).split(' ')[0] + ' should hang on for a piece of it, projected ' + ord(fin[leader]) + '.');
+    const gains = rs.map((r, i) => [first[i] - fin[i], i]).sort((a, b) => b[0] - a[0]);
+    if (gains[0][0] >= 2) { const i = gains[0][1]; lines.push(prog(i) + ' sits ' + ord(first[i]) + ' early and makes the biggest late run, projected ' + ord(fin[i]) + '.'); }
+    const winner = fin.indexOf(1);
+    if (winner !== leader && !(gains[0][0] >= 2 && gains[0][1] === winner)) lines.push(prog(winner) + ' stalks in ' + ord(first[winner]) + ' early and projects to get there late.');
+    const fades = rs.map((r, i) => [fin[i] - first[i], i]).filter(x => x[0] >= 3 && x[1] !== leader).sort((a, b) => b[0] - a[0]);
+    if (fades.length) lines.push(prog(fades[0][1]) + ' shows early speed but projects to back up to ' + ord(fin[fades[0][1]]) + '.');
+    const top = [1, 2, 3, 4].filter(k => k <= n).map(k => '#' + rs[fin.indexOf(k)].h.program);
+    lines.push('Projected finish: ' + top.join('-') + '.');
+    return { calls, lines, n };
+  }
+  function ord(k) { return k + (k % 10 === 1 && k !== 11 ? 'st' : k % 10 === 2 && k !== 12 ? 'nd' : k % 10 === 3 && k !== 13 ? 'rd' : 'th'); }
+
+  const api = { F, W, BET, TAKEOUT, projectRace, parseCSV, parseBrisnet, rateRace, tickets, harvilleTopK, orderProb, parseOdds };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HPEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

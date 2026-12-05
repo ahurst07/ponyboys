@@ -101,6 +101,12 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}
 .ex details{flex:1 1 220px}.ex summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 .ex button{min-height:36px;font-size:14px;padding:0 10px}
 @media(max-width:600px){.row{grid-template-columns:40px minmax(0,1fr) 70px}.sc{width:38px;height:46px;font-size:24px}.wps{grid-column:2/-1;text-align:left}}
+.proj{background:var(--card);border-radius:12px;padding:14px 16px;margin:0 0 18px}
+.proj h3{margin:0 0 2px;font-size:24px}.proj .fine{margin:0 0 8px}
+.pgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:760px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+.pfig{position:relative;width:100%}.pfig svg{display:block;width:100%;height:100%}
+.story{margin:0;padding-left:18px}.story li{margin-bottom:6px}
 .slip{background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:12px;border-left:6px solid var(--line)}
 .slip.on{border-left-color:var(--good)}
 .slip h3{margin:0;font-size:24px;display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -194,6 +200,7 @@ function raceView(race){
   const win=r.runners.filter(x=>x.value);
   return `<div class="rh"><h2>Race ${race.num}</h2><span class="meta">${distTxt(race.dist)}${race.about?' (about)':''} ${SURF[race.surf]||race.surf} · ${esc(race.type)}${race.purse?' · $'+race.purse.toLocaleString():''} · ${r.runners.length} runners</span><span class="bd ${r.shape.startsWith('Strong')?'style':r.shape.startsWith('Wide')?'warn':''}">${r.shape}</span></div>
    <p class="pace">${esc(r.pace)}</p>
+   ${projBlock(r)}
    <div class="grid"><div>${rows}${scrRows}</div>
    <aside><div class="slip ${win.length?'on':''}"><h3>Win<span class="bd ${win.length?'play':''}">${win.length?'Play':'Pass'}</span></h3><p class="sl">${win.length?win.map(x=>chip(x.h.program)+' '+esc(x.h.name)+' — '+pct(x.p)+' vs ML '+esc(x.h.mlText)).join('<br>'):'No horse is 25%+ better than its morning line.'}</p></div>
    ${slip('Exacta',r.t.exacta,r.t.exactaBox)}${slip('Trifecta',r.t.trifecta,r.t.trifectaBox)}${slip('Superfecta',r.t.superfecta,r.t.superfectaBox)}
@@ -218,11 +225,42 @@ function copyText(){
   return `Hurst Picks Racing · ${card.track} ${card.date}\n`+rs.map(r=>{const a=r.runners[0];return `R${r.race.num}: #${a.h.program} ${a.h.name} (${pct(a.p)}) | Win: ${r.runners.filter(x=>x.value).map(x=>'#'+x.h.program).join(',')||'pass'} | Ex ${tx(r.t.exacta,r.t.exactaBox)} | Tri ${tx(r.t.trifecta,r.t.trifectaBox)} | Super ${tx(r.t.superfecta,r.t.superfectaBox)}`}).join('\n');
 }
 
+
+let curProj=null;
+function projBlock(r){
+  const p=E.projectRace(r);curProj=p&&{p,r};
+  if(!p)return'';
+  return `<section class="proj" aria-label="Hurst Analysis"><h3>Hurst Analysis</h3><p class="fine">How the race should unfold: projected running order at every quarter mile.</p>
+   <div class="pgrid"><div class="pfig" id="pfig" style="height:${Math.max(220,p.n*30+48)}px" role="img" aria-label="Projected running positions by call"></div>
+   <ul class="story">${p.lines.map(l=>'<li>'+esc(l)+'</li>').join('')}</ul></div></section>`;
+}
+function drawProj(){
+  const el=document.getElementById('pfig');if(!el||!curProj)return;
+  const {p,r}=curProj,W=el.clientWidth,H=el.clientHeight,n=p.n,m={l:30,r:22,t:30,b:14};
+  const cx=k=>m.l+(W-m.l-m.r)*(p.calls.length===1?0.5:k/(p.calls.length-1));
+  const cy=pos=>m.t+(H-m.t-m.b)*((pos-1)/Math.max(1,n-1));
+  const ink=getComputedStyle(document.body).color;
+  let g=p.calls.map((c,k)=>`<text x="${cx(k)}" y="16" text-anchor="middle" font-size="13" font-weight="600" fill="${ink}">${esc(c.label)}</text><line x1="${cx(k)}" x2="${cx(k)}" y1="${m.t-8}" y2="${H-m.b+4}" stroke="${ink}" stroke-opacity=".12"/>`).join('');
+  for(let pos=1;pos<=n;pos++)g+=`<text x="4" y="${cy(pos)+4}" font-size="12" fill="${ink}" fill-opacity=".55">${pos}</text>`;
+  const rad=Math.min(12,Math.max(8,(H-m.t-m.b)/n/2.4));
+  const order=r.runners.map((x,i)=>i).sort((a,b)=>p.calls.at(-1).pos[b]-p.calls.at(-1).pos[a]);
+  for(const i of order){
+    const [bg,fg]=col(r.runners[i].h.program),top=p.calls.at(-1).pos[i]<=3;
+    const pts=p.calls.map((c,k)=>[cx(k),cy(c.pos[i])]);
+    const stroke=bg.toLowerCase()==='#ffffff'?'#8a8f96':bg;
+    g+=`<polyline points="${pts.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${stroke}" stroke-width="${top?4:2.5}" stroke-opacity="${top?1:.55}" stroke-linejoin="round"/>`;
+    g+=pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${rad}" fill="${bg}" stroke="rgba(0,0,0,.35)"/><text x="${x}" y="${y+rad*0.38}" text-anchor="middle" font-size="${Math.round(rad*1.05)}" font-weight="700" font-family="Barlow Condensed,sans-serif" fill="${fg}">${esc(r.runners[i].h.program)}</text>`).join('');
+  }
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+const projRO=new ResizeObserver(()=>drawProj());
+
 function render(){
   tabs();
   if(!card){$('view').innerHTML='<div class="empty">Load a Brisnet single-format PP data file, or tap <b>Sample card</b> to see how it works.</div>';return}
   const race=card.races.find(r=>String(r.num)===String(st.tab));
   $('view').innerHTML=race?raceView(race):cardView();
+  curProj=race?curProj:null;const pf=document.getElementById('pfig');if(pf){projRO.disconnect();projRO.observe(pf);drawProj()}
 }
 $('view').addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
